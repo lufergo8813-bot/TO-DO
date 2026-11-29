@@ -149,10 +149,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   body.pf .pbar{border-radius:16px 16px 0 0}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.hb{display:flex;gap:8px}
+#syb[hidden]{display:none}#syb.busy svg{animation:spin 1s linear infinite}#syb.err{background:#c0392b}#syb.ok{background:rgba(255,255,255,.18)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sy label{display:block;font-size:13px;font-weight:600;margin:8px 0 3px}
+.sy input{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px}
+.sy .st{font-size:13px;margin:8px 0}.sy .st.e{color:#c0392b}
 </style>
 </head>
 <body>
-<header><div class="hr"><h1>✓ Mis Tareas</h1><button class="ib" id="sbtn" aria-label="Buscar tarea"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button></div>
+<header><div class="hr"><h1>✓ Mis Tareas</h1><span class="hb"><button class="ib" id="syb" hidden aria-label="Sincronizar ahora" title="Sincronizar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg></button><button class="ib" id="sbtn" aria-label="Buscar tarea"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button></span></div>
 <div class="sb" id="sb" hidden><input type="search" id="q" placeholder="Buscar en título, notas, pasos o categoría" aria-label="Buscar tarea" autocomplete="off"><button class="sx" id="qx" aria-label="Cerrar búsqueda">×</button></div></header>
 <div class="chips" id="chips"></div>
 <main id="main"></main>
@@ -177,8 +183,8 @@ const WD=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'],WORD=[1,2,3,4,5,6,0];
 let S=load(),view='board',sel=[],draft=null,isNew=false,wk=0,importMode='merge',q='',dirty=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!d||!Array.isArray(d.tasks))d={tasks:[],lastBackup:0};d.cc=d.cc||{};d.del=d.del||{};ensureOrd(d);d.catList=Array.isArray(d.catList)?d.catList:[];return d}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar')}}
+function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!d||!Array.isArray(d.tasks))d={tasks:[],lastBackup:0};d.cc=d.cc||{};d.del=d.del||{};ensureOrd(d);d.catList=Array.isArray(d.catList)?d.catList:[];d.cst=d.cst||{};return d}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar')}if(typeof schedSync==='function')schedSync()}
 function toast(m,ms){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),ms||2200)}
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function today(){return ymd(new Date())}
@@ -310,7 +316,7 @@ function renderWeek(){
 }
 function renderMore(){
   const lb=S.lastBackup?new Date(S.lastBackup).toLocaleString('es-CO'):'nunca';
-  return`<div class="more"><div class="box"><h3>Respaldo de tus datos</h3><p>Tus tareas viven solo en este dispositivo. Si limpias el navegador, se pierden. Descarga un respaldo en Excel y guárdalo en Drive o envíatelo por correo. Trae tus categorías actuales en la hoja “Categorías”, donde puedes agregar más.</p><p>Último respaldo: <b>${lb}</b></p><button class="btn" data-act="export">Exportar datos (Excel)</button> <button class="btn sec" data-act="share">Compartir respaldo (Excel)</button></div>
+  return`<div class="more">${syncBox()}<div class="box"><h3>Respaldo de tus datos</h3><p>Tus tareas viven solo en este dispositivo. Si limpias el navegador, se pierden. Descarga un respaldo en Excel y guárdalo en Drive o envíatelo por correo. Trae tus categorías actuales en la hoja “Categorías”, donde puedes agregar más.</p><p>Último respaldo: <b>${lb}</b></p><button class="btn" data-act="export">Exportar datos (Excel)</button> <button class="btn sec" data-act="share">Compartir respaldo (Excel)</button></div>
   <div class="box"><h3>Mis categorías</h3><p>Son las que puedes escoger al crear una tarea. Agrega una nueva aquí, o en la hoja “Categorías” del Excel y luego importa. Toca una para quitarla.</p>
   <div class="rd" style="margin:0 0 10px">${cats().map(c=>`<button type="button" style="background:${PAL[ci(c)][0]};color:${PAL[ci(c)][1]};border-color:transparent;font-weight:600" data-act="catdel" data-c="${esc(c)}" aria-label="Quitar categoría ${esc(c)}">${esc(c)} (${S.tasks.filter(t=>t.cat===c).length}) ×</button>`).join('')||'<span>Aún no tienes categorías</span>'}</div>
   <div class="qa"><input type="text" id="newcat" placeholder="Nueva categoría" maxlength="40" aria-label="Nueva categoría"><button class="btn" data-act="catadd">Agregar</button></div></div>
@@ -328,7 +334,7 @@ function renderMore(){
   <p style="margin-top:10px">Cada fila es una tarea. La app lee la hoja “Tareas” (o la primera hoja) y las categorías de la hoja “Categorías”. La plantilla se descarga con tus categorías actuales y una lista desplegable en la columna Categoría.</p>
   <p><b>Importar y fusionar:</b> agrega lo nuevo y actualiza lo que cambió, sin borrar lo que ya tienes. Las tareas del mismo nombre y categoría no se duplican.<br><b>Importar y reemplazar:</b> borra lo que tienes y deja solo lo del archivo.</p>
   <button class="btn" data-act="merge">Importar y fusionar</button> <button class="btn sec" data-act="import">Importar y reemplazar</button> <button class="btn sec" data-act="tpl" style="margin-top:8px">Descargar plantilla</button></div>
-  <div class="box"><h3>Usar en celular y computador</h3><p>En el dispositivo donde hiciste cambios toca “Compartir respaldo” y envíalo a tu Drive, WhatsApp o correo. En el otro ábrelo con “Importar y fusionar”: se unen las tareas y, de cada una, gana la versión más reciente.</p></div>
+  <div class="box"><h3>Sin sincronización automática</h3><p>Si no usas la sincronización, en el dispositivo donde hiciste cambios toca “Compartir respaldo” y envíalo a tu Drive, WhatsApp o correo. En el otro ábrelo con “Importar y fusionar”: se unen las tareas y, de cada una, gana la versión más reciente.</p></div>
   <div class="box"><h3>Limpieza</h3><p>Hay ${S.tasks.filter(t=>t.done).length} tareas hechas.</p><button class="btn del" data-act="clean">Borrar tareas hechas</button></div>
   <div class="box"><h3>Instalar en el celular</h3><p>Android (Chrome): menú ⋮ → “Instalar app”. iPhone (Safari): botón Compartir → “Añadir a pantalla de inicio”.</p></div></div>`;
 }
@@ -642,6 +648,156 @@ async function importAny(f){
   }catch(e){toast(e&&e.message==='header'?'No encontré la columna “Tarea” en la primera fila. Descarga la plantilla para ver el formato.':'No pude leer el archivo. Verifica que sea un Excel (.xlsx)',5000)}
 }
 
+// ===== Sincronización entre dispositivos (Supabase, mismo proyecto de Control de Préstamos) =====
+// Cada usuario tiene una fila propia en public.tareas_estado; la seguridad (RLS) impide que otros la lean.
+const SYK='tareas_sync_sb';
+let SY=(()=>{try{const d=JSON.parse(localStorage.getItem(SYK));if(d&&d.url&&d.key&&d.ses&&d.ses.rt)return d}catch(e){}return null})();
+try{localStorage.removeItem('tareas_sync')}catch(e){} // configuración anterior (GitHub), ya no se usa
+let syBusy=false,syAgain=false,syTimer=null,syMsg='',syErr=false;
+function sySaveCfg(){try{if(SY)localStorage.setItem(SYK,JSON.stringify(SY));else localStorage.removeItem(SYK)}catch(e){}}
+function sbUrl(u){const t=String(u||'').trim();const m=t.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i);if(m)return'https://'+m[1].toLowerCase()+'.supabase.co';try{return new URL(/^https?:\/\//i.test(t)?t:'https://'+t).origin}catch(e){return t.replace(/\/+$/,'')}}
+async function sbAuth(url,key,grant,body){
+  const r=await fetch(url+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const m=j.error_description||j.msg||j.message||'';throw new Error(/invalid login/i.test(m)?'Correo o contraseña incorrectos':/refresh token/i.test(m)?'La sesión venció: vuelve a escribir tu contraseña en Respaldo → Sincronizar':m||'Error al iniciar sesión ('+r.status+')')}
+  return{at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,email:j.user&&j.user.email,uid:j.user&&j.user.id};
+}
+async function sbTok(){if(SY.ses.exp-Date.now()<60000){const n=await sbAuth(SY.url,SY.key,'refresh_token',{refresh_token:SY.ses.rt});SY.ses={...SY.ses,...n,uid:n.uid||SY.ses.uid};sySaveCfg()}return SY.ses.at}
+async function sb(path,opt){
+  opt=opt||{};
+  const r=await fetch(SY.url+'/rest/v1/'+path,{method:opt.method||'GET',cache:'no-store',headers:{apikey:SY.key,Authorization:'Bearer '+await sbTok(),'Content-Type':'application/json',...(opt.prefer?{Prefer:opt.prefer}:{})},body:opt.body?JSON.stringify(opt.body):undefined});
+  const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
+  if(!r.ok&&r.status!==409){
+    const c=j&&j.code||'';
+    if(c==='PGRST205'||c==='42P01'||r.status===404)throw new Error('Falta crear la tabla de tareas en Supabase (paso del SQL)');
+    if(r.status===401)throw new Error('La sesión venció: vuelve a escribir tu contraseña en Respaldo → Sincronizar');
+    if(r.status===403||c==='42501')throw new Error('Supabase no dio permiso: revisa que ejecutaste el SQL completo');
+    throw new Error('Error de Supabase ('+r.status+')');
+  }
+  return{s:r.status,j};
+}
+async function syGet(){
+  const r=await sb('tareas_estado?select=data,version&user_id=eq.'+encodeURIComponent(SY.ses.uid));
+  const row=Array.isArray(r.j)&&r.j[0];if(!row)return{ver:0,data:null};
+  const d=row.data;if(!d||!Array.isArray(d.tasks))throw new Error('Los datos guardados en Supabase no son de Mis Tareas');
+  return{ver:+row.version||1,data:d};
+}
+async function syPut(ver,data){ // true = guardado; false = otro dispositivo guardó antes (hay que releer)
+  if(!ver){const r=await sb('tareas_estado',{method:'POST',prefer:'return=minimal',body:{user_id:SY.ses.uid,data,version:1}});return r.s!==409}
+  const r=await sb('tareas_estado?user_id=eq.'+encodeURIComponent(SY.ses.uid)+'&version=eq.'+ver,{method:'PATCH',prefer:'return=representation',body:{data,version:ver+1,actualizado:new Date().toISOString()}});
+  return Array.isArray(r.j)&&r.j.length>0;
+}
+// Serialización estable (mismo texto en todos los dispositivos) y desempate determinista
+function canon(v){if(Array.isArray(v))return'['+v.map(x=>x===undefined?'null':canon(x)).join(',')+']';if(v&&typeof v==='object')return'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';return JSON.stringify(v)}
+function wins(a,b){const x=a.updatedAt||0,y=b.updatedAt||0;if(x!==y)return x>y;return canon({...a,id:''})>canon({...b,id:''})}
+// Clave de "misma tarea" para tareas creadas por separado en cada dispositivo
+function tkey(t){return nk(t.title)+'|'+nk(t.cat)+'|'+(t.done?'1|'+(t.due||''):'0')}
+function mergeState(R){
+  const st={add:0,upd:0,dup:0,rem:0};
+  const rdel=R.del||{};Object.keys(rdel).forEach(id=>{const v=+rdel[id]||0;if(v>(S.del[id]||0))S.del[id]=v});
+  const rts=(R.tasks||[]).filter(t=>t&&t.id&&t.title).map(cleanTask);
+  const rids=new Set(rts.map(t=>t.id));
+  const lpos=new Map(S.tasks.map((t,i)=>[t.id,i]));
+  const lonly=new Map();
+  S.tasks.forEach(t=>{if(rids.has(t.id))return;const k=tkey(t);if(!lonly.has(k))lonly.set(k,[]);lonly.get(k).push(t)});
+  rts.forEach(t=>{
+    if(S.del[t.id]&&S.del[t.id]>=(t.updatedAt||0))return;
+    if(lpos.has(t.id)){const i=lpos.get(t.id),l=S.tasks[i];if(canon(cleanTask(l))!==canon(t)&&wins(t,cleanTask(l))){S.tasks[i]=t;st.upd++}return}
+    const c=lonly.get(tkey(t));
+    if(c&&c.length){
+      // Misma tarea creada en dos dispositivos: se deja una sola (la más reciente) con un ID común
+      const l=c.shift(),win=wins(t,cleanTask(l))?t:cleanTask(l);
+      const id=t.id<l.id?t.id:l.id,other=id===t.id?l.id:t.id,ua=Math.max(t.updatedAt||0,l.updatedAt||0);
+      const m={...win,id,updatedAt:ua};
+      if(ua>(S.del[other]||0))S.del[other]=ua;
+      S.tasks[S.tasks.indexOf(l)]=m;st.dup++;return;
+    }
+    S.tasks.push(t);st.add++;
+  });
+  const n=S.tasks.length;
+  S.tasks=S.tasks.filter(t=>!(S.del[t.id]&&S.del[t.id]>=(t.updatedAt||0)));
+  st.rem=n-S.tasks.length;
+  S.cc=Object.assign({},R.cc||{},S.cc);
+  const rc=R.cst||{};Object.keys(rc).forEach(k=>{if(!S.cst[k]||rc[k][0]>S.cst[k][0])S.cst[k]=rc[k]});
+  (R.catList||[]).forEach(c=>{if(!S.catList.some(x=>nk(x)===nk(c)))S.catList.push(c)});
+  Object.values(S.cst).forEach(([ts,on,name])=>{
+    if(on){if(!S.catList.some(x=>nk(x)===nk(name)))S.catList.push(name)}
+    else S.catList=S.catList.filter(x=>nk(x)!==nk(name));
+  });
+  return st;
+}
+function syNorm(d){return{tasks:(d.tasks||[]).filter(t=>t&&t.id&&t.title).map(cleanTask).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0),del:d.del||{},cc:d.cc||{},catList:[...(d.catList||[])].sort((a,b)=>nk(a)<nk(b)?-1:nk(a)>nk(b)?1:0),cst:d.cst||{}}}
+function syPayload(){return syNorm(S)}
+function syJSON(d){return canon({app:'mis-tareas',v:1,...d})}
+function syIcon(){
+  const b=$('syb');if(!b)return;b.hidden=!SY;
+  b.classList.toggle('busy',syBusy);b.classList.toggle('err',!syBusy&&syErr);
+  b.title=syBusy?'Sincronizando…':(syMsg||'Sincronizar');
+}
+function schedSync(){try{if(!SY)return}catch(e){return}clearTimeout(syTimer);syTimer=setTimeout(()=>syncNow(false),2500)}
+async function syncNow(manual){
+  if(!SY)return;
+  if(!navigator.onLine){syErr=true;syMsg='Sin internet: se sincroniza al reconectar';syIcon();if(manual)toast(syMsg,3500);return}
+  if(syBusy){syAgain=true;return}
+  if(dg&&dg.on){schedSync();return}
+  syBusy=true;syIcon();clearTimeout(syTimer);
+  let st=null;
+  try{
+    for(let tries=0;;tries++){
+      const r=await syGet();
+      if(r.data){const before=canon(syPayload());st=mergeState(r.data);if(canon(syPayload())!==before){ensureOrd(S);syncCats();localStorage.setItem(KEY,JSON.stringify(S));if(draft&&!isNew)syncOpenDraft(draft.id);renderKeep()}}
+      const mine=syPayload();
+      if(r.data&&canon(mine)===canon(syNorm(r.data)))break;
+      if(await syPut(r.ver,{app:'mis-tareas',v:1,...mine}))break;
+      if(tries>=3)throw new Error('Otro dispositivo está guardando; reintento luego');
+    }
+    SY.last=Date.now();sySaveCfg();syErr=false;
+    const ch=st?st.add+st.upd+st.dup+st.rem:0;
+    syMsg='Sincronizado '+new Date(SY.last).toLocaleString('es-CO');
+    if(manual||ch)toast(ch?'Sincronizado: '+st.add+' nuevas, '+st.upd+' actualizadas'+(st.dup?', '+st.dup+' duplicadas unidas':'')+(st.rem?', '+st.rem+' eliminadas':''):'Todo al día',3500);
+  }catch(e){
+    syErr=true;syMsg=(e instanceof TypeError)?'Sin conexión con Supabase; reintento luego':((e&&e.message)||'No se pudo sincronizar');
+    if(manual||!syncNow.warned){toast(syMsg,4500);syncNow.warned=true}
+  }finally{
+    syBusy=false;syIcon();if(view==='more')renderKeep();
+    if(syAgain){syAgain=false;schedSync()}
+  }
+}
+function syncBox(){
+  const c=SY||{url:'',key:'',dev:'',ses:{}};
+  return`<div class="box sy"><h3>Sincronizar celular, iPad y computador</h3>
+  <p>Tus tareas se guardan en tu Supabase (el mismo de Control de Préstamos), en una tabla que solo tu usuario puede leer. Cada dispositivo se une con ella: se agregan las tareas nuevas, de cada tarea gana la versión más reciente, los borrados se aplican en todos y las tareas iguales (mismo nombre y categoría) creadas en dos dispositivos quedan como una sola. Se sincroniza al abrir la app, al volver a ella y unos segundos después de cada cambio.</p>
+  <label for="sy-u">Dirección del proyecto (Project URL)</label><input id="sy-u" value="${esc(c.url)}" placeholder="https://xxxx.supabase.co" autocapitalize="off" autocomplete="off" spellcheck="false">
+  <label for="sy-k">Clave pública (anon o publishable)</label><input id="sy-k" value="${esc(c.key)}" autocapitalize="off" autocomplete="off" spellcheck="false">
+  <label for="sy-e">Tu correo de Supabase</label><input id="sy-e" type="email" value="${esc(c.ses.email||'')}" autocapitalize="off" autocomplete="username">
+  <label for="sy-w">Contraseña</label><input id="sy-w" type="password" placeholder="${SY?'Sesión iniciada (escríbela solo si te la pide)':''}" autocomplete="current-password">
+  <label for="sy-d">Nombre de este dispositivo</label><input id="sy-d" value="${esc(c.dev||'')}" placeholder="PC, Celular, iPad">
+  <p class="st${syErr?' e':''}">${SY?(syBusy?'Sincronizando…':esc(syMsg||(SY.last?'Última sincronización: '+new Date(SY.last).toLocaleString('es-CO'):'Aún no se ha sincronizado'))):'No configurada'}</p>
+  <button class="btn" data-act="syset">${SY?'Guardar e iniciar sesión':'Conectar y sincronizar'}</button>${SY?' <button class="btn sec" data-act="synow">Sincronizar ahora</button> <button class="btn sec" data-act="syoff">Desconectar este dispositivo</button>':''}
+  <p style="margin-top:10px;font-size:13px">La contraseña no se guarda: solo se usa para iniciar sesión. Nunca pegues aquí la clave secreta (service_role / secret).</p></div>`;
+}
+function syIsSecret(k){if(/^sb_secret_/i.test(k))return true;try{let p=k.split('.')[1];if(!p)return false;p=p.replace(/-/g,'+').replace(/_/g,'/');while(p.length%4)p+='=';return /service_role/.test(atob(p))}catch(e){return false}}
+async function sySave(){
+  const url=sbUrl($('sy-u').value),key=$('sy-k').value.trim(),email=$('sy-e').value.trim(),pw=$('sy-w').value,dev=$('sy-d').value.trim();
+  if(!/^https:\/\/[^/]+$/.test(url)){toast('Pega la Project URL de Supabase',3500);return}
+  if(!key){toast('Pega la clave pública (anon o publishable)',3500);return}
+  if(syIsSecret(key)){toast('Esa es la clave SECRETA. Usa la pública (anon o publishable)',5000);return}
+  if(SY&&!pw&&SY.url===url&&SY.key===key&&(!email||email===SY.ses.email)){SY.dev=dev;sySaveCfg();render();syncNow(true);return}
+  if(!email||!pw){toast('Escribe tu correo y contraseña de Supabase',3500);return}
+  try{
+    const ses=await sbAuth(url,key,'password',{email,password:pw});
+    if(!ses.uid)throw new Error('No se pudo identificar tu usuario');
+    if(SY&&SY.ses&&SY.ses.uid&&SY.ses.uid!==ses.uid&&!confirm('Vas a conectar con un usuario distinto al anterior. Las tareas de este dispositivo se unirán con las de ese usuario. ¿Continuar?'))return;
+    SY={url,key,ses,dev,last:0};sySaveCfg();syErr=false;syMsg='';syncNow.warned=false;
+    render();syncNow(true);
+  }catch(e){toast((e instanceof TypeError)?'No pude conectar con esa dirección de Supabase':e.message,5000)}
+}
+function syOff(){if(!confirm('¿Desconectar la sincronización en este dispositivo? Tus tareas se quedan aquí; solo deja de sincronizar.'))return;SY=null;sySaveCfg();syMsg='';syErr=false;syIcon();render()}
+$('syb').addEventListener('click',()=>syncNow(true));
+document.addEventListener('visibilitychange',()=>{if(!SY)return;if(document.visibilityState==='visible')syncNow(false);else if(syTimer){syncNow(false)}});
+window.addEventListener('online',()=>{if(SY)syncNow(false)});
+setInterval(()=>{if(SY&&document.visibilityState==='visible')syncNow(false)},5*60*1000);
+
 document.addEventListener('click',e=>{
   const c=e.target.closest('[data-c]');if(c&&c.parentNode.id==='chips'){
     const v=c.dataset.c;
@@ -678,10 +834,13 @@ document.addEventListener('click',e=>{
     case'dockl':PN={mode:'left'};savePN();applyPN();break;
     case'dockr':PN={mode:'right'};savePN();applyPN();break;
     case'tpl':downloadTemplate();break;
-    case'catadd':{const v=$('newcat').value.trim();if(!v)break;if(cats().some(c=>nk(c)===nk(v))){toast('Esa categoría ya existe');break}S.catList.push(v);save();render();toast('Categoría agregada');break}
+    case'syset':sySave();break;
+    case'synow':syncNow(true);break;
+    case'syoff':syOff();break;
+    case'catadd':{const v=$('newcat').value.trim();if(!v)break;if(cats().some(c=>nk(c)===nk(v))){toast('Esa categoría ya existe');break}S.catList.push(v);S.cst[nk(v)]=[Date.now(),1,v];save();render();toast('Categoría agregada');break}
     case'catdel':{const c=a.dataset.c,n=S.tasks.filter(t=>t.cat===c);
       if(n.length&&!confirm('Hay '+n.length+' tareas con la categoría “'+c+'”. Quedarán sin categoría. ¿Continuar?'))break;
-      n.forEach(t=>{t.cat='';t.updatedAt=Date.now()});S.catList=S.catList.filter(x=>x!==c);save();render();break}
+      n.forEach(t=>{t.cat='';t.updatedAt=Date.now()});S.catList=S.catList.filter(x=>x!==c);S.cst[nk(c)]=[Date.now(),0,c];save();render();break}
     case'rdt':{const n=+a.dataset.n,k=draft.rd.indexOf(n);if(k<0)draft.rd.push(n);else draft.rd.splice(k,1);renderRd();break}
     case'sw':draft._cc=i;renderSw();break;
     case'clean':if(confirm('¿Borrar todas las tareas hechas?')){S.tasks.filter(t=>t.done).forEach(t=>S.del[t.id]=Date.now());S.tasks=S.tasks.filter(t=>!t.done);save();render();toast('Listo')}break;
@@ -821,6 +980,7 @@ document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closes
 $('xfile').addEventListener('change',e=>{if(e.target.files[0])importAny(e.target.files[0]);e.target.value=''});
 render();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+syIcon();if(SY)syncNow(false);
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js').catch(()=>{}));
 </script>
 </body>
