@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-192.png">
 <style>
 :root{--ink:#1d2433;--mute:#6a7385;--bg:#eef1f5;--sur:#fff;--line:#dfe4ec;--acc:#0e7c86;--accd:#0a5d65;
---per-b:#ead9f7;--per-t:#5b1f8c;--p1-b:#d3e5ff;--p1-t:#1b4b9b;--p2-b:#fdeab0;--p2-t:#7a5500;--p3-b:#ffd8d3;--p3-t:#9c2519;--done-b:#d6efdd;--done-t:#1d6338}
+--per-b:#ead9f7;--per-t:#5b1f8c;--p1-b:#d3e5ff;--p1-t:#1b4b9b;--p2-b:#fdeab0;--p2-t:#7a5500;--p3-b:#ffd8d3;--p3-t:#9c2519;--done-b:#d6efdd;--done-t:#1d6338;--nav-pad-y:9px;--nav-fs:.72rem}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
@@ -45,9 +45,10 @@ main{flex:1;overflow:auto;position:relative}
 .list{padding:12px;max-width:640px;margin:0 auto}
 .list h2{font-size:.95rem;margin:14px 2px 8px;color:var(--accd)}
 .pbadge{border-radius:5px;padding:1px 7px;font-weight:700}
-nav{display:flex;background:var(--sur);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;border:0;background:none;padding:10px 4px 9px;font:inherit;font-size:.8rem;color:var(--mute)}
+nav{display:flex;align-items:stretch;background:var(--sur);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:var(--nav-pad-y) 2px;font:inherit;font-size:var(--nav-fs);line-height:1.15;color:var(--mute);display:flex;align-items:center;justify-content:center;text-align:center}
 nav button.on{color:var(--acc);font-weight:700;box-shadow:inset 0 3px 0 var(--acc)}
+nav button.nav-h{flex:none;width:34px;padding:var(--nav-pad-y) 4px;font-size:.85rem;color:var(--mute);border-left:1px solid var(--line)}
 .fab{position:fixed;right:16px;bottom:calc(66px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:2rem;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .more{padding:14px;max-width:560px;margin:0 auto}
 .more .box{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px}
@@ -84,11 +85,11 @@ nav button.on{color:var(--acc);font-weight:700;box-shadow:inset 0 3px 0 var(--ac
 .dh{display:flex;align-items:center;justify-content:space-between}
 .dh h2{margin:14px 2px 8px}
 .today h2{color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc);display:inline-block}
-nav button{font-size:.72rem;padding:10px 2px 9px}
 .bd{background:#e5484d;color:#fff;border-radius:99px;font-size:.65rem;padding:1px 6px;margin-left:3px}
 .seg{display:flex;margin:10px 12px 0;background:#dfe4ec;border-radius:10px;padding:3px;max-width:340px}
 .seg button{flex:1;border:0;background:none;padding:7px;border-radius:8px;font:inherit;font-size:.85rem;color:var(--mute)}
 .seg .on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.seg.topcat{max-width:360px;margin-top:6px}
 .qa{display:flex;gap:8px;margin-bottom:6px}
 .qa input{flex:1;font:inherit;padding:11px;border:1px solid var(--line);border-radius:10px;min-width:0}
 .hint{color:var(--mute);font-size:.85rem;margin:6px 2px 12px}
@@ -170,6 +171,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <button data-v="week">Semana</button>
   <button data-v="plan">Planeadas</button>
   <button data-v="more">Respaldo</button>
+  <button type="button" class="nav-h" data-act="navh" aria-label="Cambiar alto de barra" title="Cambiar alto de barra">↕</button>
 </nav>
 <div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
@@ -180,10 +182,34 @@ const KEY='tareas_v1';
 const P={per:'Periódicas',p1:'Prioridad 1',p2:'Prioridad 2',p3:'Prioridad 3'};
 const REP={'':'No se repite',d:'Cada día',w:'Cada semana',m:'Cada mes',wd:'Días de la semana…',md:'Días del mes…'};
 const WD=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'],WORD=[1,2,3,4,5,6,0];
-let S=load(),view='board',sel=[],draft=null,isNew=false,wk=0,importMode='merge',q='',dirty=false;
+const TOPCATS=['Personal','Trabajo'];
+const NAVH=[
+  {key:'compact',label:'Compacta',pad:'6px',fs:'.7rem'},
+  {key:'normal',label:'Normal',pad:'9px',fs:'.72rem'},
+  {key:'tall',label:'Alta',pad:'15px',fs:'.84rem'}
+];
+let S=load(),view='board',sel=[],draft=null,isNew=false,wk=0,importMode='merge',q='',dirty=false,topFilter='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!d||!Array.isArray(d.tasks))d={tasks:[],lastBackup:0};d.cc=d.cc||{};d.del=d.del||{};ensureOrd(d);d.catList=Array.isArray(d.catList)?d.catList:[];d.cst=d.cst||{};return d}
+function normTop(v){
+  const s=nk(v);
+  if(s==='personal')return'Personal';
+  if(s==='trabajo'||s==='work')return'Trabajo';
+  return'';
+}
+function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!d||!Array.isArray(d.tasks))d={tasks:[],lastBackup:0};d.cc=d.cc||{};d.del=d.del||{};ensureOrd(d);d.catList=Array.isArray(d.catList)?d.catList:[];d.cst=d.cst||{};d.catTop=d.catTop||{};d.navH=NAVH.some(x=>x.key===d.navH)?d.navH:'normal';return d}
+function applyNavH(){
+  const cfg=NAVH.find(x=>x.key===S.navH)||NAVH[1];
+  document.documentElement.style.setProperty('--nav-pad-y',cfg.pad);
+  document.documentElement.style.setProperty('--nav-fs',cfg.fs);
+  const b=document.querySelector('nav .nav-h');
+  if(b)b.title='Alto de barra: '+cfg.label+' (toca para cambiar)';
+}
+function cycleNavH(){
+  const idx=NAVH.findIndex(x=>x.key===S.navH);
+  const next=NAVH[(idx+1)%NAVH.length];
+  S.navH=next.key;applyNavH();save();toast('Barra: '+next.label);
+}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar')}if(typeof schedSync==='function')schedSync()}
 function toast(m,ms){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),ms||2200)}
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -215,18 +241,22 @@ function repTxt(t){
 function fmt(s){const t=today();if(s===t)return'Hoy';if(s===addDays(t,1))return'Mañana';return new Date(s+'T12:00:00').toLocaleDateString('es-CO',{day:'numeric',month:'short'})}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function cats(){return[...new Set([...S.tasks.map(t=>t.cat).filter(Boolean),...(S.catList||[])])].sort((a,b)=>a.localeCompare(b,'es'))}
-function syncCats(){S.catList=S.catList||[];S.tasks.forEach(t=>{if(t.cat&&!S.catList.includes(t.cat))S.catList.push(t.cat)})}
+function syncCats(){S.catList=S.catList||[];S.catTop=S.catTop||{};S.tasks.forEach(t=>{if(t.cat&&!S.catList.includes(t.cat))S.catList.push(t.cat)})}
+function getCatTop(c){if(!c)return'';S.catTop=S.catTop||{};const v=normTop(S.catTop[c]);if(v)return v;const hit=Object.keys(S.catTop).find(k=>nk(k)===nk(c));return hit?normTop(S.catTop[hit]):''}
+function setCatTop(c,val){if(!c)return;S.catTop=S.catTop||{};const v=normTop(val);if(v)S.catTop[c]=v;else delete S.catTop[c]}
 const PAL=[['#e8f3f4','#0a5d65'],['#ead9f7','#5b1f8c'],['#d3e5ff','#1b4b9b'],['#fdeab0','#7a5500'],['#ffd8d3','#9c2519'],['#d6efdd','#1d6338'],['#ffe1c7','#8a3b00'],['#f9d5ea','#8a1c5c']];
 function ci(n){if(S.cc[n]!=null)return S.cc[n];let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%997;return h%PAL.length}
 function cstyle(n){const p=PAL[ci(n)];return'background:'+p[0]+';color:'+p[1]}
 const BM=()=>S.bm==='cat'?'cat':'prio';
 function pb(t){return t.prio?`<span class="pbadge t-${t.prio}">${P[t.prio]}</span> `:'<span class="pbadge" style="background:#e4e8ef;color:#444">Bandeja</span> '}
-function mt(t){return!q||nk(t.title+' '+(t.notes||'')+' '+(t.cat||'')+' '+(t.steps||[]).map(s=>s.t).join(' ')).includes(q)}
-function vis(t){return(!sel.length||sel.includes(t.cat||''))&&mt(t)}
+function mt(t){return!q||nk(t.title+' '+(t.notes||'')+' '+(t.cat||'')+' '+getCatTop(t.cat)+' '+(t.steps||[]).map(s=>s.t).join(' ')).includes(q)}
+function matchTop(t){if(!topFilter)return true;return getCatTop(t.cat)===topFilter}
+function vis(t){return(!sel.length||sel.includes(t.cat||''))&&mt(t)&&(view!=='board'||matchTop(t))}
 
 function card(t){
   const m=[];
-  if(t.cat)m.push(`<span class="cc" style="${cstyle(t.cat)}">${esc(t.cat)}</span>`);
+  const tp=getCatTop(t.cat);
+  if(t.cat)m.push(`<span class="cc" style="${cstyle(t.cat)}">${tp?esc(tp)+' · ':''}${esc(t.cat)}</span>`);
   if(t.due)m.push(`<span class="${!t.done&&t.due<today()?'late':''}">📅 ${fmt(t.due)}</span>`);
   if(t.rep)m.push('<span>🔁'+repTxt(t)+'</span>');
   if(t.steps&&t.steps.length)m.push(`<span>☰ ${t.steps.filter(s=>s.d).length}/${t.steps.length}</span>`);
@@ -245,9 +275,9 @@ function ensureOrd(d){
 }
 
 function renderChips(){
-  const c=cats();
-  $('chips').style.display=(view==='more'||view==='inbox'||!c.length)?'none':'flex';
-  const noCat=S.tasks.some(t=>!t.done&&!t.cat)||sel.includes('');
+  const c=cats().filter(x=>!topFilter||getCatTop(x)===topFilter);
+  $('chips').style.display=(view==='more'||view==='inbox'||!cats().length)?'none':'flex';
+  const noCat=S.tasks.some(t=>!t.done&&!t.cat&&(view!=='board'||matchTop(t)))||sel.includes('');
   $('chips').innerHTML=`<button data-c="__all" aria-pressed="${!sel.length}" class="${!sel.length?'on':''}">Todas</button>`
     +c.map(x=>`<button data-c="${esc(x)}" aria-pressed="${sel.includes(x)}" class="${sel.includes(x)?'on':''}"><i class="dot" style="background:${PAL[ci(x)][1]}"></i>${esc(x)}</button>`).join('')
     +(noCat?`<button data-c="__none" aria-pressed="${sel.includes('')}" class="${sel.includes('')?'on':''}">Sin categoría</button>`:'');
@@ -265,18 +295,23 @@ function renderBoard(){
   });
   const d=S.tasks.filter(t=>t.done&&vis(t)).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   cols.push(`<section class="col" data-k="done"><div class="colh"><span class="tag t-done">Hecho<small>${d.length}</small></span></div>${d.slice(0,30).map(card).join('')||'<div class="empty">Aquí aparecen las completadas</div>'}</section>`);
-  return segHTML()+bannerHTML()+`<div class="board">${cols.join('')}</div>`;
+  return topFilterBar()+segHTML()+bannerHTML()+`<div class="board">${cols.join('')}</div>`;
+}
+function topFilterBar(){
+  return`<div class="seg topcat" role="group" aria-label="Nivel superior de categoría"><button data-act="topf" data-tf="" class="${topFilter===''?'on':''}">Todas</button><button data-act="topf" data-tf="Personal" class="${topFilter==='Personal'?'on':''}">Personal</button><button data-act="topf" data-tf="Trabajo" class="${topFilter==='Trabajo'?'on':''}">Trabajo</button></div>`;
 }
 function segHTML(){const m=BM();return`<div class="seg"><button data-act="bm" data-m="prio" class="${m==='prio'?'on':''}">Por prioridad</button><button data-act="bm" data-m="cat" class="${m==='cat'?'on':''}">Por categoría</button></div><p class="hint" style="margin:6px 14px 0">Mantén presionada una tarjeta y arrástrala para ordenarla o cambiarla de columna.</p>`}
 function renderCatBoard(){
   const o={p1:0,p2:1,p3:2,per:3};
-  const cols=[...cats(),''].filter(n=>!sel.length||sel.includes(n)).map(n=>{
-    const l=S.tasks.filter(t=>!t.done&&t.prio&&(t.cat||'')===n&&mt(t)).sort((a,b)=>o[a.prio]-o[b.prio]||byOrd(a,b));
+  const baseCats=cats().filter(n=>!topFilter||getCatTop(n)===topFilter);
+  const cols=[...baseCats,''].filter(n=>!sel.length||sel.includes(n)).map(n=>{
+    const l=S.tasks.filter(t=>!t.done&&t.prio&&(t.cat||'')===n&&mt(t)&&matchTop(t)).sort((a,b)=>o[a.prio]-o[b.prio]||byOrd(a,b));
     if(q&&!l.length)return'';
-    const tag=n?`<span class="tag" style="${cstyle(n)}">${esc(n)}<small>${l.length}</small></span>`:`<span class="tag" style="background:#d9dee7;color:#444">Sin categoría<small>${l.length}</small></span>`;
+    const tp=getCatTop(n);
+    const tag=n?`<span class="tag" style="${cstyle(n)}">${tp?esc(tp)+' · ':''}${esc(n)}<small>${l.length}</small></span>`:`<span class="tag" style="background:#d9dee7;color:#444">Sin categoría<small>${l.length}</small></span>`;
     return`<section class="col" data-k="${esc(n)}"><div class="colh">${tag}<button class="plus" data-act="addc" data-cat="${esc(n)}" aria-label="Agregar en ${esc(n||'Sin categoría')}">+</button></div>${l.map(t=>card(t).replace('<div class="tt">','<div class="tt">'+pb(t))).join('')||'<div class="empty">Sin tareas</div>'}</section>`;
   }).join('');
-  return segHTML()+bannerHTML()+`<div class="board">${cols}</div>`;
+  return topFilterBar()+segHTML()+bannerHTML()+`<div class="board">${cols}</div>`;
 }
 function renderInbox(){
   const l=S.tasks.filter(t=>!t.done&&!t.prio&&mt(t)).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
@@ -317,9 +352,9 @@ function renderWeek(){
 function renderMore(){
   const lb=S.lastBackup?new Date(S.lastBackup).toLocaleString('es-CO'):'nunca';
   return`<div class="more">${syncBox()}<div class="box"><h3>Respaldo de tus datos</h3><p>Tus tareas viven solo en este dispositivo. Si limpias el navegador, se pierden. Descarga un respaldo en Excel y guárdalo en Drive o envíatelo por correo. Trae tus categorías actuales en la hoja “Categorías”, donde puedes agregar más.</p><p>Último respaldo: <b>${lb}</b></p><button class="btn" data-act="export">Exportar datos (Excel)</button> <button class="btn sec" data-act="share">Compartir respaldo (Excel)</button></div>
-  <div class="box"><h3>Mis categorías</h3><p>Son las que puedes escoger al crear una tarea. Agrega una nueva aquí, o en la hoja “Categorías” del Excel y luego importa. Toca una para quitarla.</p>
-  <div class="rd" style="margin:0 0 10px">${cats().map(c=>`<button type="button" style="background:${PAL[ci(c)][0]};color:${PAL[ci(c)][1]};border-color:transparent;font-weight:600" data-act="catdel" data-c="${esc(c)}" aria-label="Quitar categoría ${esc(c)}">${esc(c)} (${S.tasks.filter(t=>t.cat===c).length}) ×</button>`).join('')||'<span>Aún no tienes categorías</span>'}</div>
-  <div class="qa"><input type="text" id="newcat" placeholder="Nueva categoría" maxlength="40" aria-label="Nueva categoría"><button class="btn" data-act="catadd">Agregar</button></div></div>
+  <div class="box"><h3>Mis categorías</h3><p>Son las que puedes escoger al crear una tarea. Asígnales un nivel superior (Personal o Trabajo). Agrega una nueva aquí, o en la hoja “Categorías” del Excel y luego importa. Toca una para quitarla.</p>
+  <div class="rd" style="margin:0 0 10px">${cats().map(c=>{const tp=getCatTop(c);return`<button type="button" style="background:${PAL[ci(c)][0]};color:${PAL[ci(c)][1]};border-color:transparent;font-weight:600" data-act="catdel" data-c="${esc(c)}" aria-label="Quitar categoría ${esc(c)}">${esc(c)}${tp?' ['+esc(tp)+']':''} (${S.tasks.filter(t=>t.cat===c).length}) ×</button>`}).join('')||'<span>Aún no tienes categorías</span>'}</div>
+  <div class="qa"><select id="newcattop" style="flex:0 0 116px;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)" aria-label="Nivel superior de la nueva categoría"><option value="">Sin nivel</option><option value="Personal">Personal</option><option value="Trabajo">Trabajo</option></select><input type="text" id="newcat" placeholder="Nueva categoría" maxlength="40" aria-label="Nueva categoría"><button class="btn" data-act="catadd">Agregar</button></div></div>
   <div class="box"><h3>Importar desde Excel</h3><p>Sirve para el respaldo que exportaste y también para un Excel armado por ti. En la primera fila escribe estos nombres (el orden no importa, pero los nombres sí):</p>
   <div style="overflow-x:auto"><table class="xt"><tr><th>Columna</th><th>Qué escribir</th></tr>
   <tr><td><b>Tarea</b> *</td><td>El nombre de la tarea. Es lo único obligatorio.</td></tr>
@@ -342,7 +377,8 @@ function render(){
   sel=sel.filter(x=>x===''||cats().includes(x));
   renderChips();
   $('main').innerHTML={board:()=>BM()==='cat'?renderCatBoard():renderBoard(),inbox:renderInbox,day:renderDay,week:renderWeek,plan:renderPlan,more:renderMore}[view]();
-  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  document.querySelectorAll('#nav button:not(.nav-h)').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  applyNavH();
   $('sbtn').style.visibility=view==='more'?'hidden':'visible';
   $('fab').style.display=(view==='more'||view==='inbox')?'none':'block';
   const nb=S.tasks.filter(t=>!t.done&&!t.prio).length;
@@ -382,18 +418,27 @@ function renderKeep(){const m=$('main'),b=document.querySelector('.board'),st=m.
 function syncOpenDraft(id){
   if(!draft||isNew||draft.id!==id)return;const t=S.tasks.find(x=>x.id===id);if(!t)return;
   Object.assign(draft,{prio:t.prio,cat:t.cat,ord:t.ord,done:t.done,doneAt:t.doneAt});
-  if($('f-p'))$('f-p').value=draft.prio;if($('f-c')){$('f-c').value=draft.cat||'';renderSw()}
+  if($('f-p'))$('f-p').value=draft.prio;if($('f-c')){$('f-c').value=draft.cat||'';syncTopSel();renderSw()}
+}
+function syncTopSel(){
+  const el=$('f-ct'),c=$('f-c');
+  if(!el||!c)return;
+  const v=c.value.trim();
+  el.value=draft&&draft._top!=null?draft._top:getCatTop(v);
 }
 function openSheet(id,prio,due,ctg){
   if(draft&&id&&draft.id===id)return;
   if(draft&&dirty&&!(isNew&&!$('f-t').value.trim())){if(!applyDraft())return;renderKeep()}
   const t=id&&S.tasks.find(x=>x.id===id);
   isNew=!t;
-  draft=t?JSON.parse(JSON.stringify(t)):{id:uid(),title:'',notes:'',prio:prio||'p1',cat:ctg!==undefined?ctg:(sel.length===1?sel[0]:''),due:due||'',rep:'',myday:'',done:false,steps:[]};
+  const initCat=ctg!==undefined?ctg:(sel.length===1?sel[0]:'');
+  draft=t?JSON.parse(JSON.stringify(t)):{id:uid(),title:'',notes:'',prio:prio||'p1',cat:initCat,due:due||'',rep:'',myday:'',done:false,steps:[]};
+  draft._top=getCatTop(draft.cat);
   $('sheet').innerHTML=`<div class="pbar" title="Arrastra esta barra para mover la ventana"><span aria-hidden="true">⋮⋮</span><span class="pt">Mover ventana</span><button type="button" data-act="dockl" aria-label="Acoplar a la izquierda" title="Acoplar a la izquierda">◧</button><button type="button" data-act="dockr" aria-label="Acoplar a la derecha" title="Acoplar a la derecha">◨</button></div>
   <label for="f-t">Tarea</label><input type="text" id="f-t" value="${esc(draft.title)}" placeholder="¿Qué necesitas hacer?" maxlength="200">
   <div class="row2"><div><label for="f-p">Prioridad</label><select id="f-p"><option value="" ${draft.prio===''?'selected':''}>Sin prioridad (Bandeja)</option>${Object.keys(P).map(k=>`<option value="${k}" ${draft.prio===k?'selected':''}>${P[k]}</option>`).join('')}</select></div>
   <div><label for="f-c">Categoría</label><input type="text" id="f-c" list="cl" value="${esc(draft.cat)}" placeholder="Ej. Casa, Viajes"><datalist id="cl">${cats().map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div></div>
+  <div><label for="f-ct">Nivel superior (Personal / Trabajo)</label><select id="f-ct"><option value="" ${draft._top===''?'selected':''}>Sin nivel superior</option><option value="Personal" ${draft._top==='Personal'?'selected':''}>Personal</option><option value="Trabajo" ${draft._top==='Trabajo'?'selected':''}>Trabajo</option></select></div>
   <div id="sw" class="sw"></div>
   <div class="row2"><div><label for="f-d">Fecha límite</label><input type="date" id="f-d" value="${draft.due}"></div>
   <div><label for="f-r">Repetir</label><select id="f-r">${Object.keys(REP).map(k=>`<option value="${k}" ${draft.rep===k?'selected':''}>${REP[k]}</option>`).join('')}</select></div></div>
@@ -434,7 +479,9 @@ function closeSheet(){$('ov').classList.remove('open');document.body.classList.r
 function applyDraft(){
   const title=$('f-t').value.trim();
   if(!title){toast('Escribe el nombre de la tarea');$('f-t').focus();return false}
-  Object.assign(draft,{title,notes:$('f-n').value.trim(),prio:$('f-p').value,cat:$('f-c').value.trim(),due:$('f-d').value,rep:$('f-r').value});
+  const catVal=$('f-c').value.trim();
+  const topVal=$('f-ct')?$('f-ct').value:getCatTop(catVal);
+  Object.assign(draft,{title,notes:$('f-n').value.trim(),prio:$('f-p').value,cat:catVal,due:$('f-d').value,rep:$('f-r').value});
   draft.rd=draft.rd||[];
   if(draft.rep==='wd'||draft.rep==='md'){
     if(!draft.rd.length){toast('Elige al menos un día para repetir');return false}
@@ -444,7 +491,9 @@ function applyDraft(){
   draft.steps=draft.steps.filter(s=>String(s.t).trim());
   const pend=$('f-s').value.trim();if(pend)draft.steps.push({t:pend,d:false});
   const old=isNew?null:S.tasks.find(x=>x.id===draft.id);if(!old||old.prio!==draft.prio)draft.ord=nextOrd();
-  const cc=draft._cc;delete draft._cc;if(draft.cat&&cc!=null)S.cc[draft.cat]=cc;draft.updatedAt=Date.now();
+  const cc=draft._cc;delete draft._cc;delete draft._top;if(draft.cat&&cc!=null)S.cc[draft.cat]=cc;
+  if(draft.cat)setCatTop(draft.cat,topVal);
+  draft.updatedAt=Date.now();
   if(isNew)S.tasks.push(draft);else S.tasks[S.tasks.findIndex(x=>x.id===draft.id)]=draft;
   syncCats();save();return true;
 }
@@ -481,7 +530,7 @@ function loadJSZip(){return new Promise((ok,no)=>{if(window.JSZip)return ok();co
 function saveBlob(bytes,name){const blob=new Blob([bytes],{type:XMIME});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function catSheet(starter){
   let l=cats();if(!l.length&&starter)l=['Casa','Finanzas','Viajes'];
-  const s=XLSX.utils.aoa_to_sheet([['Categoría','Color (1 a 8)'],...l.map(c=>[c,ci(c)+1])]);s['!cols']=[{wch:28},{wch:16}];return s;
+  const s=XLSX.utils.aoa_to_sheet([['Categoría','Color (1 a 8)','Nivel superior'],...l.map(c=>[c,ci(c)+1,getCatTop(c)])]);s['!cols']=[{wch:28},{wch:16},{wch:18}];return s;
 }
 async function withValidations(bytes){
   try{
@@ -597,19 +646,19 @@ async function readExcel(f){
     rt.push({id:String(g(r,'id')).trim(),title:title.slice(0,200),notes:String(g(r,'notes')).trim(),prio:pr[0],cat:String(g(r,'cat')).trim().slice(0,40),due,rep:rx[0],rd:rx[1],myday:'',done:dn,doneAt:dn?(upd||Date.now()):0,updatedAt:upd,ord:(typeof g(r,'ord')==='number'?g(r,'ord'):undefined),
       steps:String(g(r,'steps')).split(/[;\n]/).map(x=>x.trim()).filter(Boolean).map(x=>x.startsWith('✓ ')?{t:x.slice(2).trim(),d:true}:{t:x,d:false})});
   });
-  const cc={},del={};
+  const cc={},del={},ctop={};
   const sh=n=>wb.Sheets[n]?XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''}).slice(1):[];
   const cl=[];
-  (wb.Sheets['Categorías']?sh('Categorías'):sh('Colores')).forEach(r=>{const nm=String(r[0]).trim();if(!nm)return;if(!cl.includes(nm))cl.push(nm);const n=Number(r[1]);if(n>=1&&n<=8)cc[nm]=n-1});
+  (wb.Sheets['Categorías']?sh('Categorías'):sh('Colores')).forEach(r=>{const nm=String(r[0]).trim();if(!nm)return;if(!cl.includes(nm))cl.push(nm);const n=Number(r[1]);if(n>=1&&n<=8)cc[nm]=n-1;const tp=normTop(r[2]);if(tp)ctop[nm]=tp});
   sh('Eliminadas').forEach(r=>{const n=Number(r[1]);if(r[0]&&n>0)del[String(r[0])]=n});
-  return{rt,cc,del,cl,badP,badD};
+  return{rt,cc,del,cl,ctop,badP,badD};
 }
 function cleanTask(t){return{id:t.id||uid(),title:String(t.title),notes:t.notes||'',prio:(t.prio===''||P[t.prio])?t.prio:'p1',cat:t.cat||'',due:t.due||'',rep:t.rep||'',rd:Array.isArray(t.rd)?t.rd:[],myday:t.myday||'',done:!!t.done,doneAt:t.doneAt||0,updatedAt:t.updatedAt||0,ord:typeof t.ord==='number'?t.ord:undefined,steps:Array.isArray(t.steps)?t.steps:[]}}
-function applyImport(rt,cc,del,mode,cl){
-  cl=cl||[];
+function applyImport(rt,cc,del,mode,cl,ctop){
+  cl=cl||[];ctop=ctop||{};
   if(mode==='replace'){
     if(!confirm('Esto reemplazará tus '+S.tasks.length+' tareas actuales por las '+rt.length+' del archivo. ¿Continuar?'))return'';
-    S.tasks=rt.map(t=>({...t,id:t.id||uid(),updatedAt:t.updatedAt||Date.now()}));S.cc=cc;S.del=del;S.catList=[...cl];
+    S.tasks=rt.map(t=>({...t,id:t.id||uid(),updatedAt:t.updatedAt||Date.now()}));S.cc=cc;S.del=del;S.catList=[...cl];S.catTop={...ctop};
     return'Archivo importado: '+rt.length+' tareas';
   }
   Object.keys(del).forEach(id=>{S.del[id]=Math.max(S.del[id]||0,del[id])});
@@ -629,30 +678,29 @@ function applyImport(rt,cc,del,mode,cl){
   const n=S.tasks.length;
   S.tasks=S.tasks.filter(t=>!(S.del[t.id]&&S.del[t.id]>=(t.updatedAt||0)));
   S.cc=Object.assign({},cc,S.cc);
+  S.catTop=Object.assign({},ctop,S.catTop);
   S.catList=S.catList||[];cl.forEach(c=>{if(!S.catList.includes(c))S.catList.push(c)});
   const rem=n-S.tasks.length;
   return'Fusionado: '+add+' nuevas, '+upd+' actualizadas'+(rem?', '+rem+' eliminadas':'')+(dup?', '+dup+' ya existían':'');
 }
 async function importAny(f){
   try{
-    let rt,cc={},del={},cl=[],badP=0,badD=0;
+    let rt,cc={},del={},cl=[],ctop={},badP=0,badD=0;
     if(/\.json$/i.test(f.name)){
       const d=JSON.parse(await readText(f));if(!d||!Array.isArray(d.tasks))throw 0;
-      rt=d.tasks.filter(t=>t&&t.title).map(cleanTask);cc=d.cc||{};del=d.del||{};cl=d.catList||[];
-    }else{({rt,cc,del,cl,badP,badD}=await readExcel(f))}
+      rt=d.tasks.filter(t=>t&&t.title).map(cleanTask);cc=d.cc||{};del=d.del||{};cl=d.catList||[];ctop=d.catTop||{};
+    }else{({rt,cc,del,cl,ctop,badP,badD}=await readExcel(f))}
     if(!rt.length){toast('No encontré tareas en el archivo',4000);return}
     if(importMode==='merge'&&!confirm('Se leyeron '+rt.length+' tareas del archivo. ¿Fusionarlas con las tuyas?'))return;
-    const msg=applyImport(rt,cc,del,importMode,cl);if(!msg)return;
+    const msg=applyImport(rt,cc,del,importMode,cl,ctop);if(!msg)return;
     ensureOrd(S);syncCats();save();render();
     toast(msg+(badP?'. '+badP+' con prioridad no reconocida quedaron en la Bandeja':'')+(badD?'. '+badD+' con fecha no reconocida quedaron sin fecha':''),6000);
   }catch(e){toast(e&&e.message==='header'?'No encontré la columna “Tarea” en la primera fila. Descarga la plantilla para ver el formato.':'No pude leer el archivo. Verifica que sea un Excel (.xlsx)',5000)}
 }
 
-// ===== Sincronización entre dispositivos (Supabase, mismo proyecto de Control de Préstamos) =====
-// Cada usuario tiene una fila propia en public.tareas_estado; la seguridad (RLS) impide que otros la lean.
 const SYK='tareas_sync_sb';
 let SY=(()=>{try{const d=JSON.parse(localStorage.getItem(SYK));if(d&&d.url&&d.key&&d.ses&&d.ses.rt)return d}catch(e){}return null})();
-try{localStorage.removeItem('tareas_sync')}catch(e){} // configuración anterior (GitHub), ya no se usa
+try{localStorage.removeItem('tareas_sync')}catch(e){}
 let syBusy=false,syAgain=false,syTimer=null,syMsg='',syErr=false;
 function sySaveCfg(){try{if(SY)localStorage.setItem(SYK,JSON.stringify(SY));else localStorage.removeItem(SYK)}catch(e){}}
 function sbUrl(u){const t=String(u||'').trim();const m=t.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i);if(m)return'https://'+m[1].toLowerCase()+'.supabase.co';try{return new URL(/^https?:\/\//i.test(t)?t:'https://'+t).origin}catch(e){return t.replace(/\/+$/,'')}}
@@ -682,15 +730,13 @@ async function syGet(){
   const d=row.data;if(!d||!Array.isArray(d.tasks))throw new Error('Los datos guardados en Supabase no son de Mis Tareas');
   return{ver:+row.version||1,data:d};
 }
-async function syPut(ver,data){ // true = guardado; false = otro dispositivo guardó antes (hay que releer)
+async function syPut(ver,data){
   if(!ver){const r=await sb('tareas_estado',{method:'POST',prefer:'return=minimal',body:{user_id:SY.ses.uid,data,version:1}});return r.s!==409}
   const r=await sb('tareas_estado?user_id=eq.'+encodeURIComponent(SY.ses.uid)+'&version=eq.'+ver,{method:'PATCH',prefer:'return=representation',body:{data,version:ver+1,actualizado:new Date().toISOString()}});
   return Array.isArray(r.j)&&r.j.length>0;
 }
-// Serialización estable (mismo texto en todos los dispositivos) y desempate determinista
 function canon(v){if(Array.isArray(v))return'['+v.map(x=>x===undefined?'null':canon(x)).join(',')+']';if(v&&typeof v==='object')return'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';return JSON.stringify(v)}
 function wins(a,b){const x=a.updatedAt||0,y=b.updatedAt||0;if(x!==y)return x>y;return canon({...a,id:''})>canon({...b,id:''})}
-// Clave de "misma tarea" para tareas creadas por separado en cada dispositivo
 function tkey(t){return nk(t.title)+'|'+nk(t.cat)+'|'+(t.done?'1|'+(t.due||''):'0')}
 function mergeState(R){
   const st={add:0,upd:0,dup:0,rem:0};
@@ -705,7 +751,6 @@ function mergeState(R){
     if(lpos.has(t.id)){const i=lpos.get(t.id),l=S.tasks[i];if(canon(cleanTask(l))!==canon(t)&&wins(t,cleanTask(l))){S.tasks[i]=t;st.upd++}return}
     const c=lonly.get(tkey(t));
     if(c&&c.length){
-      // Misma tarea creada en dos dispositivos: se deja una sola (la más reciente) con un ID común
       const l=c.shift(),win=wins(t,cleanTask(l))?t:cleanTask(l);
       const id=t.id<l.id?t.id:l.id,other=id===t.id?l.id:t.id,ua=Math.max(t.updatedAt||0,l.updatedAt||0);
       const m={...win,id,updatedAt:ua};
@@ -718,6 +763,7 @@ function mergeState(R){
   S.tasks=S.tasks.filter(t=>!(S.del[t.id]&&S.del[t.id]>=(t.updatedAt||0)));
   st.rem=n-S.tasks.length;
   S.cc=Object.assign({},R.cc||{},S.cc);
+  S.catTop=Object.assign({},R.catTop||{},S.catTop);
   const rc=R.cst||{};Object.keys(rc).forEach(k=>{if(!S.cst[k]||rc[k][0]>S.cst[k][0])S.cst[k]=rc[k]});
   (R.catList||[]).forEach(c=>{if(!S.catList.some(x=>nk(x)===nk(c)))S.catList.push(c)});
   Object.values(S.cst).forEach(([ts,on,name])=>{
@@ -726,7 +772,7 @@ function mergeState(R){
   });
   return st;
 }
-function syNorm(d){return{tasks:(d.tasks||[]).filter(t=>t&&t.id&&t.title).map(cleanTask).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0),del:d.del||{},cc:d.cc||{},catList:[...(d.catList||[])].sort((a,b)=>nk(a)<nk(b)?-1:nk(a)>nk(b)?1:0),cst:d.cst||{}}}
+function syNorm(d){return{tasks:(d.tasks||[]).filter(t=>t&&t.id&&t.title).map(cleanTask).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0),del:d.del||{},cc:d.cc||{},catTop:d.catTop||{},catList:[...(d.catList||[])].sort((a,b)=>nk(a)<nk(b)?-1:nk(a)>nk(b)?1:0),cst:d.cst||{}}}
 function syPayload(){return syNorm(S)}
 function syJSON(d){return canon({app:'mis-tareas',v:1,...d})}
 function syIcon(){
@@ -803,11 +849,13 @@ document.addEventListener('click',e=>{
     const v=c.dataset.c;
     if(v==='__all')sel=[];else{const k=v==='__none'?'':v,i=sel.indexOf(k);if(i<0)sel.push(k);else sel.splice(i,1)}
     render();return}
-  const n=e.target.closest('#nav button');if(n){view=n.dataset.v;render();$('main').scrollTop=0;return}
+  const n=e.target.closest('#nav button:not(.nav-h)');if(n){view=n.dataset.v;render();$('main').scrollTop=0;return}
   if(e.target.id==='fab'){openSheet(null);return}
   const a=e.target.closest('[data-act]');if(!a)return;
   const id=(a.closest('.card')||{dataset:{}}).dataset.id,i=+a.dataset.i;
   switch(a.dataset.act){
+    case'navh':cycleNavH();break;
+    case'topf':topFilter=a.dataset.tf||'';render();break;
     case'tog':toggle(id);break;
     case'edit':openSheet(id);break;
     case'add':openSheet(null,a.dataset.p);break;
@@ -837,7 +885,7 @@ document.addEventListener('click',e=>{
     case'syset':sySave();break;
     case'synow':syncNow(true);break;
     case'syoff':syOff();break;
-    case'catadd':{const v=$('newcat').value.trim();if(!v)break;if(cats().some(c=>nk(c)===nk(v))){toast('Esa categoría ya existe');break}S.catList.push(v);S.cst[nk(v)]=[Date.now(),1,v];save();render();toast('Categoría agregada');break}
+    case'catadd':{const v=$('newcat').value.trim();if(!v)break;if(cats().some(c=>nk(c)===nk(v))){toast('Esa categoría ya existe');break}const tp=$('newcattop')?$('newcattop').value:'';S.catList.push(v);if(tp)setCatTop(v,tp);S.cst[nk(v)]=[Date.now(),1,v];save();render();toast('Categoría agregada');break}
     case'catdel':{const c=a.dataset.c,n=S.tasks.filter(t=>t.cat===c);
       if(n.length&&!confirm('Hay '+n.length+' tareas con la categoría “'+c+'”. Quedarán sin categoría. ¿Continuar?'))break;
       n.forEach(t=>{t.cat='';t.updatedAt=Date.now()});S.catList=S.catList.filter(x=>x!==c);S.cst[nk(c)]=[Date.now(),0,c];save();render();break}
@@ -861,6 +909,7 @@ document.addEventListener('keydown',e=>{
   if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('ct')){e.preventDefault();e.target.click()}
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='f-ct'&&draft){draft._top=e.target.value;return}
   if(e.target.id==='f-r'&&draft){setRep(e.target.value);return}
   if(e.target.classList&&e.target.classList.contains('stx')&&draft){
     const i=+e.target.dataset.i,v=e.target.value.trim();
@@ -884,7 +933,9 @@ $('q').addEventListener('input',e=>{
 });
 document.addEventListener('input',e=>{
   if(e.target.id==='f-s'){if(e.target.value.includes('\n'))e.target.value=e.target.value.replace(/\s*\n+\s*/g,' ');grow(e.target);return}
-  if(e.target.classList&&e.target.classList.contains('stx')&&draft&&draft.steps[+e.target.dataset.i]){const el=e.target;if(el.value.includes('\n'))el.value=el.value.replace(/\s*\n+\s*/g,' ');grow(el);draft.steps[+el.dataset.i].t=el.value;return}if(e.target.id==='f-c'&&draft){draft._cc=null;renderSw()}});
+  if(e.target.classList&&e.target.classList.contains('stx')&&draft&&draft.steps[+e.target.dataset.i]){const el=e.target;if(el.value.includes('\n'))el.value=el.value.replace(/\s*\n+\s*/g,' ');grow(el);draft.steps[+el.dataset.i].t=el.value;return}
+  if(e.target.id==='f-c'&&draft){draft._cc=null;draft._top=getCatTop(e.target.value.trim());syncTopSel();renderSw()}
+});
 document.addEventListener('click',e=>{if(Date.now()-lastDrag<350){e.stopPropagation();e.preventDefault()}},true);
 function moveStep(i,j){if(!draft||j<0||j>=draft.steps.length||i===j)return;const s=draft.steps.splice(i,1)[0];draft.steps.splice(j,0,s);renderSteps()}
 let sd=null;
@@ -978,6 +1029,7 @@ document.addEventListener('pointercancel',()=>endDrag(false));
 document.addEventListener('touchmove',e=>{if(dg&&dg.on)e.preventDefault()},{passive:false});
 document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('.card'))e.preventDefault()});
 $('xfile').addEventListener('change',e=>{if(e.target.files[0])importAny(e.target.files[0]);e.target.value=''});
+applyNavH();
 render();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 syIcon();if(SY)syncNow(false);
