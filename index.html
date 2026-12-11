@@ -443,7 +443,7 @@ function renderMore(){
   <tr><td><b>Tarea</b> *</td><td>El nombre de la tarea. Es lo único obligatorio.</td></tr>
   <tr><td><b>Prioridad</b></td><td>Periódicas, Prioridad 1, Prioridad 2 o Prioridad 3. Vacía = va a la Bandeja.</td></tr>
   <tr><td><b>Categoría</b></td><td>Cualquier nombre: Casa, Viajes, Finanzas…</td></tr>
-  <tr><td><b>Fecha límite</b></td><td>Fecha de Excel o escrita como 25/12/2026 (día/mes/año).</td></tr>
+  <tr><td><b>Fecha límite</b> (o <b>Deadline</b>)</td><td>Fecha de Excel o escrita como 25/12/2026 (día/mes/año).</td></tr>
   <tr><td><b>Repetir</b></td><td>No, Cada día, Cada semana o Cada mes. Para días específicos: “Cada semana: Lun, Mié” o “Cada mes: 1, 15, último”.</td></tr>
   <tr><td><b>Notas</b></td><td>Texto libre.</td></tr>
   <tr><td><b>Pasos</b></td><td>Varios pasos separados por punto y coma ( ; ).</td></tr>
@@ -513,7 +513,9 @@ function renderCal(){
   <h4 class="qeh">Agregar nuevos</h4>
   <div class="qhd"><span>Tarea</span><span>Deadline</span><span>Categoría</span><span></span></div>${rows}
   <datalist id="qcl">${dc.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
-  <div class="qacts"><button class="btn sec" data-act="qrow">+ Fila</button><button class="btn" data-act="qsave">Guardar tareas</button></div></section>
+  <div class="qacts"><button class="btn sec" data-act="qrow">+ Fila</button><button class="btn" data-act="qsave">Guardar tareas</button></div>
+  <h4 class="qeh">Subir desde Excel</h4><p class="hint" style="margin:2px 2px 10px">Columnas: <b>Tarea</b> y <b>Deadline</b> (o Fecha límite); opcionales Categoría y Prioridad. Se suman a tus tareas sin borrar nada y las que tengan fecha aparecen en esta lista. Sin Prioridad quedan en la Bandeja.</p>
+  <div class="qacts"><button class="btn" data-act="merge">Subir Excel</button><button class="btn sec" data-act="tpl">Descargar plantilla</button></div></section>
   </div></div>`;
 }
 function qsave(){
@@ -661,7 +663,7 @@ function toggle(id){
 }
 const XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const nk=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-const XH={title:['tarea','titulo','actividad','nombre'],prio:['prioridad'],cat:['categoria'],due:['fecha limite','fecha','vence','fecha de vencimiento'],rep:['repetir','repeticion','se repite'],notes:['notas','nota','observaciones'],steps:['pasos','subtareas'],done:['hecha','hecho','completada','terminada','estado'],id:['id'],upd:['actualizada','actualizado'],ord:['orden']};
+const XH={title:['tarea','titulo','actividad','nombre','seguimiento','pendiente','descripcion'],prio:['prioridad'],cat:['categoria'],due:['fecha limite','fecha','vence','fecha de vencimiento','deadline','fecha de entrega','fecha compromiso','fecha de compromiso'],rep:['repetir','repeticion','se repite'],notes:['notas','nota','observaciones'],steps:['pasos','subtareas'],done:['hecha','hecho','completada','terminada','estado'],id:['id'],upd:['actualizada','actualizado'],ord:['orden']};
 function loadXLSX(){return new Promise((ok,no)=>{if(window.XLSX)return ok();const s=document.createElement('script');s.src='xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('lib'));document.head.appendChild(s)})}
 function readBuf(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsArrayBuffer(f)})}
 function readText(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsText(f)})}
