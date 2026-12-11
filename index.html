@@ -222,6 +222,20 @@ nav .bd[hidden]{display:none!important}
 .qr.bad input{border-color:#e0464e;background:#fff6f6}
 .qr .x{border:0;background:none;color:var(--mute);font-size:1.3rem;cursor:pointer}
 .qacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.sgc{font-size:.75rem;font-weight:700;color:var(--accd);background:var(--acc-s);border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.sgh,.sgr{display:grid;grid-template-columns:30px minmax(0,2.2fr) minmax(0,1.2fr) minmax(0,1.3fr);gap:8px;align-items:center}
+.sgh{font-size:.75rem;font-weight:700;color:var(--mute);padding:0 6px 4px}
+.sgr{background:#fbfaff;border-radius:12px;padding:7px 6px;margin-bottom:6px;box-shadow:var(--sh)}
+.sgr .chk{margin:0}
+.sgt{border:0;background:none;font:inherit;font-weight:600;text-align:left;color:var(--ink);padding:4px 2px;cursor:pointer;overflow-wrap:anywhere}
+.sgr input[type=date]{width:100%;min-width:0;font:inherit;font-size:.88rem;padding:7px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}
+.sgr.lt{background:#fff4f3;box-shadow:inset 3px 0 0 #e0464e,var(--sh)}
+.sgr.lt input[type=date]{color:#c0262d;font-weight:700;border-color:#f3b6b9}
+.sgr.hy input[type=date]{color:var(--accd);font-weight:700;border-color:var(--acc)}
+.sgcat{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8rem}
+.sgn{color:var(--mute)}
+.qeh{margin:16px 2px 8px;font-size:.9rem;color:var(--accd)}
+@media(max-width:599px){.sgh{display:none}.sgr{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr)}.sgr .sgt{grid-column:2/-1}.sgr input[type=date]{grid-column:2}.sgr .sgcat{grid-column:3}}
 @media(max-width:599px){.qhd{display:none}.qr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 30px;background:#f8f7fe;padding:8px;border-radius:12px}.qr .qt{grid-column:1/-1}}
 </style>
 </head>
@@ -486,6 +500,7 @@ function renderCal(){
   const dl=cap1(new Date(calSel+'T12:00:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
   const late=S.tasks.filter(x=>!x.done&&x.due&&x.due<t&&vis(x)).length;
   const dc=cats();
+  const pend=S.tasks.filter(x=>!x.done&&x.due&&vis(x)).sort(sortT);
   const rows=qrows.map((r,i)=>`<div class="qr ${qbad.includes(i)?'bad':''}"><input class="qt" type="text" data-qk="t" data-i="${i}" value="${esc(r.t)}" placeholder="Tarea o seguimiento" maxlength="200" aria-label="Tarea fila ${i+1}"><input type="date" data-qk="d" data-i="${i}" value="${esc(r.d)}" aria-label="Deadline fila ${i+1}"><input type="text" data-qk="c" data-i="${i}" value="${esc(r.c)}" list="qcl" placeholder="Categoría" maxlength="40" aria-label="Categoría fila ${i+1}"><button class="x" data-act="qrdel" data-i="${i}" aria-label="Quitar fila ${i+1}">×</button></div>`).join('');
   return`<div class="cal"><div class="calw">
   <section class="calb"><div class="calh"><button data-act="calprev" aria-label="Mes anterior">‹</button><h2>${ml}</h2><button class="hoy" data-act="caltoday">Hoy</button><button data-act="calnext" aria-label="Mes siguiente">›</button></div>
@@ -493,7 +508,9 @@ function renderCal(){
   <div class="cleg"><span><b style="box-shadow:inset 0 0 0 2px var(--acc)"></b>Hoy</span><span><b style="background:#ffdcd8"></b><span style="color:#c0262d;font-weight:700">Número rojo</span> = tiene atrasadas</span>${late?`<span style="color:#c0262d;font-weight:700">${late} atrasada${late>1?'s':''} en total</span>`:''}</div></section>
   <section class="calb cdp"><div class="dh"><h2>${dl}</h2><button class="plus" data-act="addd" data-d="${calSel}" aria-label="Agregar tarea para este día">+</button></div>
   ${sl.map(c=>card(c).replace('<div class="tt">',`<div class="tt">${pb(c)}`)).join('')||'<div class="empty">Nada para este día. Toca + para agregar un seguimiento.</div>'}</section>
-  <section class="calb qe"><h3>Ingreso rápido</h3><p class="hint" style="margin:2px 2px 10px">Escribe varias tareas con su Deadline y guárdalas juntas. Quedan como Prioridad 1 y aparecen en el calendario.</p>
+  <section class="calb qe"><h3>Seguimiento <small class="sgc">${pend.length} pendiente${pend.length===1?'':'s'}</small></h3><p class="hint" style="margin:2px 2px 10px">Todo lo pendiente con Deadline, de cualquier mes. Sale de esta lista solo cuando le das check. Toca el nombre para editarla o cambia la fecha aquí mismo.</p>
+  ${pend.length?`<div class="sgh"><span>✓</span><span>Tarea</span><span>Deadline</span><span>Categoría</span></div>${pend.map(sgRow).join('')}`:'<div class="empty">No tienes seguimientos pendientes.</div>'}
+  <h4 class="qeh">Agregar nuevos</h4>
   <div class="qhd"><span>Tarea</span><span>Deadline</span><span>Categoría</span><span></span></div>${rows}
   <datalist id="qcl">${dc.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
   <div class="qacts"><button class="btn sec" data-act="qrow">+ Fila</button><button class="btn" data-act="qsave">Guardar tareas</button></div></section>
@@ -507,8 +524,20 @@ function qsave(){
   const now=Date.now();
   ok.forEach(r=>S.tasks.push({id:uid(),ord:nextOrd(),title:r.t.trim().slice(0,200),notes:'',prio:'p1',cat:r.c.trim().slice(0,40),due:r.d,rep:'',rd:[],myday:'',done:false,doneAt:0,updatedAt:now,steps:[]}));
   syncCats();save();qrInit();renderKeep();
-  toast(ok.length===1?'1 tarea agregada':ok.length+' tareas agregadas');
+  toast(ok.length===1?'1 tarea agregada al seguimiento':ok.length+' tareas agregadas al seguimiento');
 }
+function sgRow(x){
+  const t=today(),c=x.cat?`<span class="cc" style="${cstyle(x.cat)}">${esc(x.cat)}</span>`:'<span class="sgn">—</span>';
+  return`<div class="sgr ${x.due<t?'lt':x.due===t?'hy':''}" data-id="${x.id}"><button class="chk" data-act="qtog" data-id="${x.id}" aria-label="Marcar como hecha: ${esc(x.title)}"></button><button class="sgt" data-act="qedit" data-id="${x.id}">${esc(x.title)}${x.rep?' <span class="sgn">🔁</span>':''}</button><input type="date" data-qdue="${x.id}" value="${esc(x.due)}" aria-label="Deadline de ${esc(x.title)}"><span class="sgcat">${c}</span></div>`;
+}
+document.addEventListener('change',e=>{
+  const id=e.target.dataset&&e.target.dataset.qdue;if(!id)return;
+  const x=S.tasks.find(y=>y.id===id);if(!x)return;
+  const v=e.target.value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){e.target.value=x.due;toast('El Deadline no puede quedar vacío');return}
+  if(v===x.due)return;
+  x.due=v;x.updatedAt=Date.now();syncOpenDraft(x.id);save();renderKeep();toast('Deadline: '+fmt(v));
+});
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.qk;if(k&&qrows){const r=qrows[+e.target.dataset.i];if(r)r[k]=e.target.value}});
 
 const PK='tareas_panel';
@@ -1011,6 +1040,8 @@ document.addEventListener('click',e=>{
     case'qrow':qrows.push({t:'',d:calSel||'',c:''});renderKeep();{const l=document.querySelectorAll('.qr .qt');if(l.length)l[l.length-1].focus()}break;
     case'qrdel':qrows.splice(i,1);qbad=[];if(!qrows.length)qrInit();renderKeep();break;
     case'qsave':qsave();break;
+    case'qtog':{const st=$('main').scrollTop;toggle(a.dataset.id);$('main').scrollTop=st;break}
+    case'qedit':openSheet(a.dataset.id);break;
     case'dockl':PN={mode:'left'};savePN();applyPN();break;
     case'dockr':PN={mode:'right'};savePN();applyPN();break;
     case'tpl':downloadTemplate();break;
