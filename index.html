@@ -432,6 +432,7 @@ function renderWeek(){
   }
   return h+'</div>';
 }
+const APPV='22';
 function renderMore(){
   const lb=S.lastBackup?new Date(S.lastBackup).toLocaleString('es-CO'):'nunca';
   return`<div class="more">${syncBox()}<div class="box"><h3>Respaldo de tus datos</h3><p>Tus tareas viven solo en este dispositivo. Si limpias el navegador, se pierden. Descarga un respaldo en Excel y guárdalo en Drive o envíatelo por correo. Trae tus categorías actuales en la hoja “Categorías”, donde puedes agregar más.</p><p>Último respaldo: <b>${lb}</b></p><button class="btn" data-act="export">Exportar datos (Excel)</button> <button class="btn sec" data-act="share">Compartir respaldo (Excel)</button></div>
@@ -454,7 +455,8 @@ function renderMore(){
   <button class="btn" data-act="merge">Importar y fusionar</button> <button class="btn sec" data-act="import">Importar y reemplazar</button> <button class="btn sec" data-act="tpl" style="margin-top:8px">Descargar plantilla</button></div>
   <div class="box"><h3>Sin sincronización automática</h3><p>Si no usas la sincronización, en el dispositivo donde hiciste cambios toca “Compartir respaldo” y envíalo a tu Drive, WhatsApp o correo. En el otro ábrelo con “Importar y fusionar”: se unen las tareas y, de cada una, gana la versión más reciente.</p></div>
   <div class="box"><h3>Limpieza</h3><p>Hay ${S.tasks.filter(t=>t.done).length} tareas hechas.</p><button class="btn del" data-act="clean">Borrar tareas hechas</button></div>
-  <div class="box"><h3>Instalar en el celular</h3><p>Android (Chrome): menú ⋮ → “Instalar app”. iPhone (Safari): botón Compartir → “Añadir a pantalla de inicio”.</p></div></div>`;
+  <div class="box"><h3>Instalar en el celular</h3><p>Android (Chrome): menú ⋮ → “Instalar app”. iPhone (Safari): botón Compartir → “Añadir a pantalla de inicio”.</p></div>
+  <p class="hint" style="text-align:center;margin:14px 0 4px">Mis Tareas · versión ${APPV}</p></div>`;
 }
 function render(){
   sel=sel.filter(x=>x===''||cats().includes(x));
@@ -1236,6 +1238,8 @@ render();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 syIcon();if(SY)syncNow(false);
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js').catch(()=>{}));
+// v22: cuando llega una versión nueva, recarga sola si no estás editando; si estás editando, solo avisa
+if('serviceWorker'in navigator&&navigator.serviceWorker.controller){let swr=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swr)return;swr=true;const busy=(typeof draft!=='undefined'&&draft)||(qrows&&qrows.some(r=>r.t||r.d||r.c))||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));if(busy)toast('Hay una versión nueva. Cierra y vuelve a abrir la app para usarla',7000);else location.reload()})}
 </script>
 </body>
 </html>
