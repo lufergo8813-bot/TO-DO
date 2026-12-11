@@ -257,7 +257,7 @@ nav .bd[hidden]{display:none!important}
 </nav>
 <div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
-<input type="file" id="xfile" accept=".xlsx,.xls,.json,application/json" hidden>
+<input type="file" id="xfile" accept=".xlsx,.xls,.csv,.json,application/json,text/csv" hidden>
 
 <script>
 const KEY='tareas_v1';
@@ -782,14 +782,42 @@ function pdate(v){
 }
 function pprio(v){const s=nk(v);if(!s)return['',true];if(s.includes('period'))return['per',true];if(/(^|\D)1(\D|$)|^p1$|alta|urgente/.test(s))return['p1',true];if(/(^|\D)2(\D|$)|^p2$|media/.test(s))return['p2',true];if(/(^|\D)3(\D|$)|^p3$|baja/.test(s))return['p3',true];return['',false]}
 function prep(v){const s=nk(v);if(s.includes('dia')||s==='d'||s.includes('diari'))return'd';if(s.includes('semana')||s==='w')return'w';if(s.includes('mes')||s==='m')return'm';return''}
-async function readExcel(f){
+// v20: encabezados flexibles (plural, "Descripción de la tarea", "Deadline"...), busca en todas las hojas y acepta CSV con ; o ,
+function hdrKey(c){
+  const k=nk(c).replace(/[*:.()\s]+$/,'').replace(/\s+/g,' ').trim();if(!k||k.length>45)return null;
+  for(const key in XH)if(XH[key].includes(k)||(k.endsWith('s')&&XH[key].includes(k.slice(0,-1))))return key;
+  if(/^(nombre|descripcion|detalle|titulo) de (la )?(tarea|actividad|pendiente)|^tarea|^actividad|^asunto|^pendiente|^task|^item$/.test(k))return'title';
+  if(/deadline|^fecha (limite|de entrega|entrega|compromiso|de compromiso|de vencimiento|objetivo)|^vence|^vencimiento|^due/.test(k))return'due';
+  if(/^categoria|^area$|^tipo$/.test(k))return'cat';
+  if(/^prioridad/.test(k))return'prio';
+  if(/^nota|^observacion|^comentario/.test(k))return'notes';
+  return null;
+}
+async function readWB(f){
   await loadXLSX();
-  const wb=XLSX.read(await readBuf(f),{type:'array'});
-  const ws=wb.Sheets['Tareas']||wb.Sheets[wb.SheetNames[0]];
-  const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
-  const hi=rows.findIndex(r=>r.some(c=>XH.title.includes(nk(c))));
-  if(hi<0)throw new Error('header');
-  const ix={};rows[hi].forEach((c,i)=>{const k=nk(c);for(const key in XH)if(ix[key]==null&&XH[key].includes(k))ix[key]=i});
+  if(/\.(csv|txt)$/i.test(f.name)){
+    const b=new Uint8Array(await readBuf(f));let t;
+    try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){t=new TextDecoder('windows-1252').decode(b)}
+    t=t.replace(/^﻿/,'');const l=(t.split(/\r?\n/)[0]||'');
+    const fs=l.split(';').length>l.split(',').length?';':(l.includes('\t')?'\t':',');
+    return XLSX.read(t,{type:'string',FS:fs,raw:true});
+  }
+  return XLSX.read(await readBuf(f),{type:'array'});
+}
+async function readExcel(f){
+  const wb=await readWB(f);
+  const skip=['categorias','colores','eliminadas','instrucciones'];
+  const names=[...(wb.Sheets['Tareas']?['Tareas']:[]),...wb.SheetNames.filter(n=>n!=='Tareas'&&!skip.includes(nk(n)))];
+  let rows=null,hi=-1,seen=[];
+  for(const n of names){
+    const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});
+    const h=r.slice(0,30).findIndex(x=>x.some(c=>hdrKey(c)==='title'));
+    if(h>=0){const tc=r[h].findIndex(c=>hdrKey(c)==='title'),has=r.slice(h+1).some(x=>String(x[tc]).trim());if(hi<0||has){rows=r;hi=h}if(has)break;continue}
+    if(!seen.length){const fr=r.find(x=>x.some(c=>String(c).trim()));if(fr)seen=[n,fr.filter(c=>String(c).trim()).slice(0,8).map(c=>String(c).trim())]}
+  }
+  if(hi<0){const er=new Error('header');er.seen=seen;throw er}
+  const ix={};rows[hi].forEach((c,i)=>{const key=hdrKey(c);if(key&&ix[key]==null)ix[key]=i});
+  {const dz=rows[hi].findIndex(c=>/deadline|limite|entrega|compromiso|venc/.test(nk(c)));if(dz>=0)ix.due=dz}
   const g=(r,k)=>ix[k]==null?'':r[ix[k]];
   const rt=[];let badP=0,badD=0;
   rows.slice(hi+1).forEach(r=>{
@@ -851,7 +879,7 @@ async function importAny(f){
     const msg=applyImport(rt,cc,del,importMode,cl,ctop);if(!msg)return;
     ensureOrd(S);syncCats();save();render();
     toast(msg+(badP?'. '+badP+' con prioridad no reconocida quedaron en la Bandeja':'')+(badD?'. '+badD+' con fecha no reconocida quedaron sin fecha':''),6000);
-  }catch(e){toast(e&&e.message==='header'?'No encontré la columna “Tarea” en la primera fila. Descarga la plantilla para ver el formato.':'No pude leer el archivo. Verifica que sea un Excel (.xlsx)',5000)}
+  }catch(e){toast(e&&e.message==='header'?'No encontré la columna “Tarea”.'+(e.seen&&e.seen.length?' En la hoja “'+e.seen[0]+'” leí: '+e.seen[1].join(' | ')+'. Cambia el título de la columna con el nombre de la tarea por “Tarea”.':' El archivo parece vacío.'):'No pude leer el archivo. Verifica que sea un Excel (.xlsx) o CSV',9000)}
 }
 
 const SYK='tareas_sync_sb';
