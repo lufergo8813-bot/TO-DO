@@ -778,6 +778,11 @@ function pdate(v){
   const s=String(v).trim();let m;
   if(m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
   if(m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/)){let y=m[3];if(y.length===2)y='20'+y;return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')}
+  // v21: fechas escritas con el mes en letras: "lunes, 11 de enero de 2027", "11-ene-2027", "11 Jan 2027", "January 11, 2027"
+  const t=nk(s).replace(/[,.]/g,' ').replace(/\s+/g,' '),mo=x=>{const k=x.slice(0,3);const i=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'].indexOf(k);if(i>=0)return i+1;const j=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(k);return j>=0?j+1:0};
+  const ok=(y,M,d)=>{y=+y;if(y<100)y+=2000;if(!M||d<1||d>31)return'';return y+'-'+String(M).padStart(2,'0')+'-'+String(d).padStart(2,'0')};
+  if(m=t.match(/(\d{1,2})(?: de|-| )\s*([a-z]{3,})(?: de|-| )\s*(\d{2,4})/))return ok(m[3],mo(m[2]),+m[1]);
+  if(m=t.match(/([a-z]{3,}) (\d{1,2}) (\d{4})/))return ok(m[3],mo(m[1]),+m[2]);
   return'';
 }
 function pprio(v){const s=nk(v);if(!s)return['',true];if(s.includes('period'))return['per',true];if(/(^|\D)1(\D|$)|^p1$|alta|urgente/.test(s))return['p1',true];if(/(^|\D)2(\D|$)|^p2$|media/.test(s))return['p2',true];if(/(^|\D)3(\D|$)|^p3$|baja/.test(s))return['p3',true];return['',false]}
@@ -847,7 +852,7 @@ function applyImport(rt,cc,del,mode,cl,ctop){
   }
   Object.keys(del).forEach(id=>{S.del[id]=Math.max(S.del[id]||0,del[id])});
   const seen=new Set(S.tasks.map(t=>nk(t.title)+'|'+nk(t.cat)));
-  let add=0,upd=0,dup=0;
+  let add=0,upd=0,dup=0,fill=0;
   rt.forEach(t=>{
     if(t.id){
       if(S.del[t.id]&&S.del[t.id]>=t.updatedAt)return;
@@ -855,7 +860,11 @@ function applyImport(rt,cc,del,mode,cl,ctop){
       if(k<0){S.tasks.push(t);add++}else if(t.updatedAt>(S.tasks[k].updatedAt||0)){S.tasks[k]=t;upd++}
     }else{
       const key=nk(t.title)+'|'+nk(t.cat);
-      if(seen.has(key)){dup++;return}
+      if(seen.has(key)){
+        // v21: si la tarea ya existe sin fecha y el archivo trae fecha, se la completa (no cambia fechas que ya tenía)
+        const ex=t.due&&S.tasks.find(x=>!x.done&&!x.due&&nk(x.title)+'|'+nk(x.cat)===key);
+        if(ex){ex.due=t.due;ex.updatedAt=Date.now();fill++}else dup++;
+        return}
       seen.add(key);t.id=uid();t.updatedAt=Date.now();S.tasks.push(t);add++;
     }
   });
@@ -865,7 +874,7 @@ function applyImport(rt,cc,del,mode,cl,ctop){
   S.catTop=Object.assign({},ctop,S.catTop);
   S.catList=S.catList||[];cl.forEach(c=>{if(!S.catList.includes(c))S.catList.push(c)});
   const rem=n-S.tasks.length;
-  return'Fusionado: '+add+' nuevas, '+upd+' actualizadas'+(rem?', '+rem+' eliminadas':'')+(dup?', '+dup+' ya existían':'');
+  return'Fusionado: '+add+' nuevas, '+upd+' actualizadas'+(fill?', '+fill+' existentes recibieron su fecha':'')+(rem?', '+rem+' eliminadas':'')+(dup?', '+dup+' ya existían':'');
 }
 async function importAny(f){
   try{
